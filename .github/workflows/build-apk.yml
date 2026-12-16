@@ -1,0 +1,57 @@
+name: Build Flashlight APK
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare Android Source
+        run: |
+          rm -rf android-src
+          mkdir -p android-src
+          ZIP_FILE="$(find . -maxdepth 3 -type f -name '*.zip' ! -path './android-src/*' | head -n 1)"
+          if [ -n "$ZIP_FILE" ]; then
+            echo "Extracting: $ZIP_FILE"
+            unzip -o "$ZIP_FILE" -d android-src
+          else
+            cp -r . android-src/ 2>/dev/null || true
+          fi
+          SETTINGS_FILE="$(find android-src -name 'settings.gradle.kts' | head -n 1)"
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "ERROR: No Android project ZIP or settings.gradle.kts found!"
+            exit 1
+          fi
+          GRADLE_DIR="$(dirname "$SETTINGS_FILE")"
+          sed -i 's/androidx\.compose\.material\.icons/androidx.compose.material/g' "$GRADLE_DIR/gradle/libs.versions.toml" || true
+          sed -i 's/Settings\.ACTION_AUTO_REVOKE_PERMISSIONS/Intent.ACTION_AUTO_REVOKE_PERMISSIONS/g' "$GRADLE_DIR/app/src/main/java/com/joyonto/flashlight/hardware/PermissionHelper.kt" || true
+          echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Accept Android SDK Licenses
+        run: |
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build Debug APK
+        working-directory: ${{ env.GRADLE_DIR }}
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Flashlight-APK
+          path: ${{ env.GRADLE_DIR }}/app/build/outputs/apk/debug/*.apk

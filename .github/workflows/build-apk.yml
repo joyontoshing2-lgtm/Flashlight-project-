@@ -29,6 +29,7 @@ jobs:
           GRADLE_DIR="$(dirname "$SETTINGS_FILE")"
           sed -i 's/androidx\.compose\.material\.icons/androidx.compose.material/g' "$GRADLE_DIR/gradle/libs.versions.toml" || true
           sed -i 's/Settings\.ACTION_AUTO_REVOKE_PERMISSIONS/Intent.ACTION_AUTO_REVOKE_PERMISSIONS/g' "$GRADLE_DIR/app/src/main/java/com/joyonto/flashlight/hardware/PermissionHelper.kt" || true
+          sed -i 's/container\.webSocketManager\.connect()/container.repository.webSocketManager.connect()/g' "$GRADLE_DIR/app/src/main/java/com/joyonto/flashlight/service/RemoteControlService.kt" || true
           echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
